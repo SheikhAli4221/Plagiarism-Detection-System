@@ -1,28 +1,47 @@
 import sys
 import os
-
-# --- WARNING SUPPRESSION START ---
 import logging
 import warnings
 
-# 1. Python Warnings ko ignore karo
+# --- WARNING SUPPRESSION ---
 warnings.filterwarnings("ignore")
-
-# 2. Transformers Library ki logs ko Error level pe set karo
 logging.getLogger("transformers").setLevel(logging.ERROR)
-
-# 3. Tokenizers ki parallelism warning band karo
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
-# --- WARNING SUPPRESSION END ---
 
+# --- IMPORTS ---
 import torch
 import math
 from transformers import GPT2LMHeadModel, GPT2TokenizerFast
+# Add imports for PDF/DOCX reading
+from PyPDF2 import PdfReader
+from docx import Document
 
+# --- HELPER: EXTRACT TEXT FROM FILES ---
+def get_text_from_file(file_path):
+    ext = os.path.splitext(file_path)[1].lower()
+    text = ""
+    try:
+        if ext == '.pdf':
+            reader = PdfReader(file_path)
+            for page in reader.pages:
+                extracted = page.extract_text()
+                if extracted: text += extracted + " "
+        
+        elif ext == '.docx':
+            doc = Document(file_path)
+            for para in doc.paragraphs:
+                text += para.text + " "
+        
+        else: # Assume .txt
+            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                text = f.read()
+    except Exception:
+        return ""
+    return text
+
+# --- CORE: CALCULATE PERPLEXITY ---
 def calculate_perplexity(text):
     model_id = 'gpt2'
-    
-    # from_pretrained me local_files_only=False rakhein taaki pehli baar download ho sake
     model = GPT2LMHeadModel.from_pretrained(model_id)
     tokenizer = GPT2TokenizerFast.from_pretrained(model_id)
 
@@ -49,31 +68,29 @@ def calculate_perplexity(text):
         if end_loc == seq_len:
             break
 
+    if not nlls: return 0.0
     ppl = torch.exp(torch.stack(nlls).mean())
     return ppl.item()
 
+# --- MAIN ---
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         print("0")
         sys.exit()
 
     file_path = sys.argv[1]
-    try:
-        # File reading me Error handling
-        if not os.path.exists(file_path):
-             print("0")
-             sys.exit()
-             
-        with open(file_path, 'r', encoding='utf-8') as f:
-            text = f.read()
-        
-        if len(text) < 10: # Minimum length check
-            print("0")
-            sys.exit()
+    
+    # 1. Use the new function to handle PDF/DOCX
+    text_content = get_text_from_file(file_path)
 
-        score = calculate_perplexity(text)
+    # 2. Validation
+    if len(text_content.strip()) < 10: 
+        print("0") # Text too short or failed to read
+        sys.exit()
+
+    # 3. Calculate
+    try:
+        score = calculate_perplexity(text_content)
         print(f"{score:.2f}")
-        
-    except Exception as e:
-        # Agar koi bhi fatal error aaye toh 0 print karo taaki C++ crash na ho
+    except Exception:
         print("0")

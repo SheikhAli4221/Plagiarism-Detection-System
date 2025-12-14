@@ -27,7 +27,7 @@ public:
         ofn.lpstrFile = filename;
         ofn.lpstrFile[0] = '\0';
         ofn.nMaxFile = sizeof(filename);
-        ofn.lpstrFilter = "Text Files (*.txt)\0*.txt\0All Files (*.*)\0*.*\0";
+        ofn.lpstrFilter = "Document Files (*.txt;*.pdf;*.docx)\0*.txt;*.pdf;*.docx\0All Files (*.*)\0*.*\0";
         ofn.nFilterIndex = 1;
         ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
 
@@ -90,12 +90,48 @@ class TextUtils {
 
 public:
     string readFile(const string& path) {
-        ifstream file(path);
-        string content = "", line;
-        if (!file.is_open()) return "";
-        while (getline(file, line)) content += line + " ";
-        file.close();
-        return content;
+        string extension = "";
+        size_t dotPos = path.find_last_of(".");
+        if (dotPos != string::npos) {
+            extension = path.substr(dotPos);
+            // Convert to lowercase manually for comparison
+            for (auto & c: extension) c = tolower(c);
+        }
+
+        // Agar Text file hai, toh direct padh lo (Fast)
+        if (extension == ".txt") {
+            ifstream file(path);
+            string content = "", line;
+            if (!file.is_open()) return "";
+            while (getline(file, line)) content += line + " ";
+            file.close();
+            return content;
+        }
+        
+        // Agar PDF ya DOCX hai, toh Python Converter use karo
+        else if (extension == ".pdf" || extension == ".docx") {
+            cout << "[Converting " << extension << " to Text...] ";
+            
+            // Command: python file_converter.py "file.pdf"
+            string command = "python file_converter.py \"" + path + "\"";
+            system(command.c_str());
+
+            // Ab 'temp_read.txt' padho jo Python ne banayi hai
+            ifstream tempFile("temp_read.txt");
+            string content = "", line;
+            if (tempFile.is_open()) {
+                while (getline(tempFile, line)) content += line + " ";
+                tempFile.close();
+                // Optional: Delete temp file after reading
+                remove("temp_read.txt"); 
+                cout << "Done.\n";
+                return content;
+            } else {
+                cout << "Failed.\n";
+                return "";
+            }
+        }
+        return "";
     }
 
     string cleanText(const string& raw) {
