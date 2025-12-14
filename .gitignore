@@ -1,0 +1,74 @@
+# ==========================================
+# 1. VISUAL STUDIO & VS CODE JUNK
+# ==========================================
+.vs/
+.vscode/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.opensdf
+*.sdf
+*.cache
+*.db
+
+# ==========================================
+# 2. C++ BUILD ARTIFACTS (BACKEND)
+# ==========================================
+# Ignore build folders
+x64/
+Debug/
+Release/
+
+# Ignore compiled object files and binaries
+*.obj
+*.pdb
+*.ipdb
+*.iobj
+*.ilk
+*.exp
+*.lib
+
+# Ignore the compiled DLL and EXE in the root (We regenerate these)
+*.exe
+
+# ==========================================
+# 3. C# / WPF BUILD ARTIFACTS (FRONTEND)
+# ==========================================
+# Ignore bin and obj folders inside any subdirectory
+**/bin/
+**/obj/
+*.csproj.user
+
+# ==========================================
+# 4. PYTHON ARTIFACTS
+# ==========================================
+__pycache__/
+*.pyc
+.venv/
+env/
+
+# ==========================================
+# 5. RUNTIME TEMPORARY FILES (CRITICAL)
+# ==========================================
+# These are files your C++ code creates while running.
+# We NEVER want to push these to GitHub.
+ai_score.txt
+temp_read.txt
+temp_output.txt
+
+# ==========================================
+# 6. OPERATING SYSTEM JUNK
+# ==========================================
+Thumbs.db
+.DS_Store
+
+# ==========================================
+# EXCEPTIONS (FILES WE WANT TO KEEP)
+# ==========================================
+# If you created sample test files, we usually WANT to keep them
+# so others can test the project immediately.
+!source.txt
+!suspicious.txt
+!original_assignment.pdf
+!copied_assignment.pdf
