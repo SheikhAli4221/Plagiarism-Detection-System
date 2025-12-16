@@ -31,7 +31,7 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0">
-                <TextBlock Text="📄 Original Document (Source)" Foreground="#AAAAAA" Margin="0,0,0,8" FontWeight="SemiBold"/>
+                <TextBlock Text="📄 Document 1" Foreground="#AAAAAA" Margin="0,0,0,8" FontWeight="SemiBold"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -43,7 +43,7 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2">
-                <TextBlock Text="📄 Suspicious Document (Target)" Foreground="#AAAAAA" Margin="0,0,0,8" FontWeight="SemiBold"/>
+                <TextBlock Text="📄 Document 2" Foreground="#AAAAAA" Margin="0,0,0,8" FontWeight="SemiBold"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -67,8 +67,8 @@
         </Border>
 
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center">
-            <Button x:Name="btnStrict" Content="Strict Check (Mode 1)" Width="180" Height="50" Margin="10" Background="#007ACC" Foreground="White" FontSize="15" FontWeight="Bold" Click="BtnCheckStrict_Click" BorderThickness="0"/>
-            <Button x:Name="btnRephrase" Content="Rephrase Check (Mode 2)" Width="200" Height="50" Margin="10" Background="#CA5100" Foreground="White" FontSize="15" FontWeight="Bold" Click="BtnCheckRephrase_Click" BorderThickness="0"/>
+            <Button x:Name="btnStrict" Content="Mode 1 - Rephrasing Allowed" Width="180" Height="50" Margin="10" Background="#007ACC" Foreground="White" FontSize="15" FontWeight="Bold" Click="BtnCheckStrict_Click" BorderThickness="0"/>
+            <Button x:Name="btnRephrase" Content="Mode 2 - Rephrasing Not Allowed" Width="200" Height="50" Margin="10" Background="#CA5100" Foreground="White" FontSize="15" FontWeight="Bold" Click="BtnCheckRephrase_Click" BorderThickness="0"/>
             <Button x:Name="btnAI" Content="AI Detection (Doc 2)" Width="180" Height="50" Margin="10" Background="#68217A" Foreground="White" FontSize="15" FontWeight="Bold" Click="BtnCheckAI_Click" BorderThickness="0"/>
         </StackPanel>
     </Grid>
