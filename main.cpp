@@ -14,7 +14,7 @@
 using namespace std;
 
 // =========================================================
-// 1. FILE SELECTOR
+// 1. FILE SELECTOR (No Changes)
 // =========================================================
 class FileSelector {
 public:
@@ -27,18 +27,16 @@ public:
         ofn.lpstrFile = filename;
         ofn.lpstrFile[0] = '\0';
         ofn.nMaxFile = sizeof(filename);
-        ofn.lpstrFilter = "Text Files (*.txt)\0*.txt\0All Files (*.*)\0*.*\0";
+        ofn.lpstrFilter = "Files (*.txt;*.pdf;*.docx)\0*.txt;*.pdf;*.docx\0All Files (*.*)\0*.*\0";
         ofn.nFilterIndex = 1;
         ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
-
-        cout << "Opening File Explorer..." << endl;
         if (GetOpenFileNameA(&ofn)) return string(ofn.lpstrFile);
         return "";
     }
 };
 
 // =========================================================
-// 2. LINKED LIST STRUCTURES
+// 2. LINKED LIST STRUCTURES (No Changes)
 // =========================================================
 struct Node {
     string sentence;
@@ -50,9 +48,7 @@ class LinkedList {
 public:
     Node* head;
     LinkedList() : head(nullptr) {}
-
     ~LinkedList() { clear(); }
-
     void clear() {
         Node* current = head;
         while (current) {
@@ -62,7 +58,6 @@ public:
         }
         head = nullptr;
     }
-
     void addSentence(const string& text) {
         if (text.length() < 3) return;
         Node* newNode = new Node(text);
@@ -73,7 +68,6 @@ public:
             temp->next = newNode;
         }
     }
-
     int size() const {
         int count = 0;
         Node* temp = head;
@@ -83,19 +77,48 @@ public:
 };
 
 // =========================================================
-// 3. TEXT UTILITIES
+// 3. TEXT UTILITIES (SIRF YAHAN CHANGE KIYA HAI PDF KE LIYE)
 // =========================================================
 class TextUtils {
     set<string> stopWords = {"the", "is", "at", "which", "on", "in", "a", "an", "and", "or", "to", "of", "for", "with", "as", "by", "that", "this", "it", "be", "are", "was", "from"};
 
 public:
+    // --- UPDATED READ FILE FUNCTION ---
     string readFile(const string& path) {
-        ifstream file(path);
-        string content = "", line;
-        if (!file.is_open()) return "";
-        while (getline(file, line)) content += line + " ";
-        file.close();
-        return content;
+        string extension = "";
+        size_t dotPos = path.find_last_of(".");
+        if (dotPos != string::npos) {
+            extension = path.substr(dotPos);
+            for (auto & c: extension) c = tolower(c);
+        }
+
+        // 1. Agar TXT file hai -> Direct Read
+        if (extension == ".txt") {
+            ifstream file(path);
+            string content = "", line;
+            if (!file.is_open()) return "";
+            while (getline(file, line)) content += line + " ";
+            file.close();
+            return content;
+        }
+        
+        // 2. Agar PDF/DOCX hai -> Use Python Converter (Fixes Garbage Text)
+        else if (extension == ".pdf" || extension == ".docx") {
+            // Python script run karein jo text extract karke temp file banaye
+            string command = "python file_converter.py \"" + path + "\" > nul 2> nul";
+            system(command.c_str());
+
+            // Temp file se clean text padhein
+            ifstream tempFile("temp_read.txt");
+            string content = "", line;
+            if (tempFile.is_open()) {
+                while (getline(tempFile, line)) content += line + " ";
+                tempFile.close();
+                remove("temp_read.txt"); // Safayi
+                return content;
+            }
+        }
+        return "";
     }
 
     string cleanText(const string& raw) {
@@ -304,15 +327,13 @@ public:
 };
 
 // ==========================================
-// 4. EXPORTED FUNCTIONS (DLL INTERFACE)
+// 5. EXPORTED FUNCTIONS (DLL INTERFACE)
 // ==========================================
 
 // Helper to run python command hiddenly
 string runPythonCommand(string script, string arg) {
-    // 2> nul Hides errors, > temp_output.txt captures output
     string command = "python " + script + " \"" + arg + "\" > temp_output.txt 2> nul";
     system(command.c_str());
-    
     ifstream file("temp_output.txt");
     string content, line;
     if(file.is_open()) {
@@ -322,20 +343,22 @@ string runPythonCommand(string script, string arg) {
     return content;
 }
 
+// GLOBAL BUFFER (CRASH FIX)
+static string reportBuffer;
+
 extern "C" {
-    // 1. PLAGIARISM CHECK (Mode 1 & 2)
-    __declspec(dllexport) double CalculateSimilarity(const char* path1, const char* path2, int mode) {
+    __declspec(dllexport) const char* GetAnalysisReport(const char* path1, const char* path2, int mode) {
         string p1(path1);
         string p2(path2);
         
         TextUtils utils;
         LinkedList doc1, doc2;
         
+        // This will now handle PDF correctly by calling file_converter.py
         string t1 = utils.readFile(p1);
         string t2 = utils.readFile(p2);
         
-        // Safety check: if files failed to read
-        if(t1.empty() || t2.empty()) return 0.0;
+        if(t1.empty() || t2.empty()) return "0.0|Error: Could not read files.";
         
         utils.tokenizeAndStore(t1, doc1);
         utils.tokenizeAndStore(t2, doc2);
@@ -343,21 +366,30 @@ extern "C" {
         PlagiarismDetector detector;
         Report report = detector.analyze(doc1, doc2, mode);
         
-        return report.similarityScore;
+        stringstream ss;
+        ss << fixed << setprecision(2) << report.similarityScore << "|"; 
+        
+        if (report.details.empty()) {
+            ss << "No matching sentences found. Content appears unique.";
+        } else {
+            int count = 1;
+            for (const auto& match : report.details) {
+                ss << "MATCH #" << count++ << " [" << match.matchType << "] (" << (int)match.score << "%)\n";
+                ss << "Doc 1: \"" << match.sourceSentence << "\"\n";
+                ss << "Doc 2: \"" << match.matchedSentence << "\"\n";
+                ss << "------------------------------------------------\n";
+            }
+        }
+        reportBuffer = ss.str();
+        return reportBuffer.c_str(); 
     }
 
-    // 2. AI CHECK (Mode 4)
     __declspec(dllexport) double CalculateAIScore(const char* filePath) {
         string path(filePath);
-        
-        // Ensure ai_detector.py is in the bin/Debug folder of WPF
         string result = runPythonCommand("ai_detector.py", path);
-        
         try {
             if(result.empty()) return 0.0;
             return stod(result);
-        } catch(...) {
-            return 0.0;
-        }
+        } catch(...) { return 0.0; }
     }
 }

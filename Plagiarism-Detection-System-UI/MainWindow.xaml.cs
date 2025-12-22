@@ -1,22 +1,23 @@
 ﻿using System;
-using System.Runtime.InteropServices; // DLL Import ke liye zaroori
+using System.Runtime.InteropServices; // Marshal ke liye zaroori
 using System.Threading.Tasks;
 using System.Windows;
-using Microsoft.Win32; // File Dialog ke liye
+using Microsoft.Win32;
 
 namespace Plagiarism_Detection_System_UI
 {
     public partial class MainWindow : Window
     {
         // =========================================================
-        // 1. LINKING C++ DLL (main.dll)
+        // 1. LINKING C++ DLL (UPDATED)
         // =========================================================
 
-        // C++ Function: double CalculateSimilarity(const char* path1, const char* path2, int mode)
+        // Change 1: Function name is now 'GetAnalysisReport'
+        // Change 2: Return type is 'IntPtr' (Pointer) to prevent crashes
         [DllImport("main.dll", CallingConvention = CallingConvention.Cdecl)]
-        public static extern double CalculateSimilarity(string path1, string path2, int mode);
+        public static extern IntPtr GetAnalysisReport(string path1, string path2, int mode);
 
-        // C++ Function: double CalculateAIScore(const char* filePath)
+        // This remains same (returns number)
         [DllImport("main.dll", CallingConvention = CallingConvention.Cdecl)]
         public static extern double CalculateAIScore(string path);
 
@@ -34,26 +35,18 @@ namespace Plagiarism_Detection_System_UI
         private string SelectFile()
         {
             OpenFileDialog dlg = new OpenFileDialog();
-            // User ko TXT, PDF aur DOCX select karne do
             dlg.Filter = "Supported Files|*.txt;*.pdf;*.docx|All Files|*.*";
             if (dlg.ShowDialog() == true) return dlg.FileName;
             return "";
         }
 
         // =========================================================
-        // 3. PLAGIARISM CHECK BUTTONS (Strict & Rephrase)
+        // 3. PLAGIARISM CHECK (UPDATED FOR DETAILS)
         // =========================================================
-        private async void BtnCheckStrict_Click(object sender, RoutedEventArgs e)
-        {
-            await RunPlagiarismCheck(1, "Strict Match");
-        }
+        private async void BtnCheckStrict_Click(object sender, RoutedEventArgs e) => await RunAnalysis(1, "Strict Match");
+        private async void BtnCheckRephrase_Click(object sender, RoutedEventArgs e) => await RunAnalysis(2, "Rephrasing Match");
 
-        private async void BtnCheckRephrase_Click(object sender, RoutedEventArgs e)
-        {
-            await RunPlagiarismCheck(2, "Rephrasing Match");
-        }
-
-        private async Task RunPlagiarismCheck(int mode, string type)
+        private async Task RunAnalysis(int mode, string type)
         {
             if (string.IsNullOrEmpty(txtFile1.Text) || string.IsNullOrEmpty(txtFile2.Text))
             {
@@ -61,29 +54,58 @@ namespace Plagiarism_Detection_System_UI
                 return;
             }
 
-            // CRITICAL: UI Thread se values capture karo background thread pe jaane se pehle
-            string path1 = txtFile1.Text;
-            string path2 = txtFile2.Text;
+            string p1 = txtFile1.Text;
+            string p2 = txtFile2.Text;
 
             SetLoading(true);
             lblVerdict.Text = $"Analyzing ({type})...";
-            lblScore.Foreground = System.Windows.Media.Brushes.Gray;
 
-            // Background Thread par heavy C++ calculation run karo
-            double score = await Task.Run(() => CalculateSimilarity(path1, path2, mode));
+            // Check if txtDetails exists (Agar aapne XAML mein add kiya hai)
+            if (txtDetails != null) txtDetails.Text = "Processing... Please wait.";
+
+            // --- CRITICAL CHANGE: Receive Pointer instead of String ---
+            IntPtr ptr = await Task.Run(() => GetAnalysisReport(p1, p2, mode));
 
             SetLoading(false);
-            lblScore.Text = $"{score:F2}%";
 
-            if (score > 25)
+            // Convert Pointer to String safely
+            string rawResult = Marshal.PtrToStringAnsi(ptr);
+
+            if (string.IsNullOrEmpty(rawResult))
             {
-                lblScore.Foreground = System.Windows.Media.Brushes.Red;
-                lblVerdict.Text = $"⚠️ Plagiarism Detected";
+                lblScore.Text = "Error";
+                lblVerdict.Text = "DLL returned empty result.";
+                return;
             }
-            else
+
+            // --- PARSING LOGIC: "SCORE|DETAILS" ---
+            try
             {
-                lblScore.Foreground = System.Windows.Media.Brushes.LightGreen;
-                lblVerdict.Text = "✅ Unique Content";
+                string[] parts = rawResult.Split('|');
+                double score = double.Parse(parts[0]);
+                string details = parts.Length > 1 ? parts[1] : "No details available.";
+
+                // 1. Update Score
+                lblScore.Text = $"{score:F2}%";
+
+                if (score > 25)
+                {
+                    lblScore.Foreground = System.Windows.Media.Brushes.Red;
+                    lblVerdict.Text = $"⚠️ Plagiarism Detected";
+                }
+                else
+                {
+                    lblScore.Foreground = System.Windows.Media.Brushes.LightGreen;
+                    lblVerdict.Text = "✅ Unique Content";
+                }
+
+                // 2. Update Details Box (Agar XAML mein hai)
+                if (txtDetails != null) txtDetails.Text = details;
+            }
+            catch
+            {
+                lblScore.Text = "Err";
+                lblVerdict.Text = "Data Parsing Failed.";
             }
         }
 
@@ -94,42 +116,39 @@ namespace Plagiarism_Detection_System_UI
         {
             if (string.IsNullOrEmpty(txtFile2.Text))
             {
-                MessageBox.Show("Please select Document 2 for AI Check.");
-                return;
+                MessageBox.Show("Select Doc 2."); return;
             }
 
-            // UI Thread se value capture
             string filePath = txtFile2.Text;
 
             SetLoading(true);
-            lblVerdict.Text = "Running GPT-2 Analysis...";
-            lblScore.Foreground = System.Windows.Media.Brushes.Gray;
+            lblVerdict.Text = "Running AI Analysis...";
+            if (txtDetails != null) txtDetails.Text = "Checking perplexity...";
 
-            // Background Thread par AI Score calculate karo
             double perplexity = await Task.Run(() => CalculateAIScore(filePath));
 
             SetLoading(false);
             lblScore.Text = $"{perplexity:F2}";
 
-            // Logic: Low Perplexity (< 40) usually means AI
             if (perplexity > 0 && perplexity < 40)
             {
                 lblScore.Foreground = System.Windows.Media.Brushes.Red;
                 lblVerdict.Text = "⚠️ LIKELY AI GENERATED";
+                if (txtDetails != null) txtDetails.Text = "Low perplexity detected (<40). The text structure is very predictable, which is a strong indicator of AI generation.";
             }
             else if (perplexity >= 40)
             {
                 lblScore.Foreground = System.Windows.Media.Brushes.LightGreen;
                 lblVerdict.Text = "✅ Likely Human Written";
+                if (txtDetails != null) txtDetails.Text = "High perplexity detected (>40). The text has variance and complexity typical of human writing.";
             }
             else
             {
                 lblScore.Text = "Err";
-                lblVerdict.Text = "Failed (Check Python Files)";
+                lblVerdict.Text = "Failed (Check Python)";
             }
         }
 
-        // UI Loading State Helper
         private void SetLoading(bool isLoading)
         {
             lblLoading.Visibility = isLoading ? Visibility.Visible : Visibility.Collapsed;
