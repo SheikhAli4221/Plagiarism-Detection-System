@@ -13,6 +13,66 @@
 
 using namespace std;
 
+// ==========================================
+// 5. EXPORTED FUNCTIONS (DLL INTERFACE)
+// ==========================================
+
+// Helper to run python command hiddenly
+string runPythonCommand(string script, string arg)
+{
+    // Command: cmd /c python script.py "arg"
+    string cmd = "cmd.exe /C python " + script + " \"" + arg + "\" > temp_output.txt 2> nul";
+
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE; // Hide Process
+
+    ZeroMemory(&pi, sizeof(pi));
+
+    // Mutable buffer required for CreateProcess
+    vector<char> cmdBuffer(cmd.begin(), cmd.end());
+    cmdBuffer.push_back(0);
+
+    // --- MAGIC HAPPENS HERE: CREATE_NO_WINDOW ---
+    BOOL success = CreateProcessA(
+        NULL,                   // App Name
+        cmdBuffer.data(),       // Command Line
+        NULL, NULL,             // Security Attributes
+        TRUE,                   // Inherit Handles
+        CREATE_NO_WINDOW,       // <--- YE FLAG WINDOW KO BLOCK KARTA HAI
+        NULL, NULL,             // Env & Dir
+        &si,                    // Startup Info
+        &pi                     // Process Info
+    );
+
+    if (success)
+    {
+        // Wait for python to finish
+        WaitForSingleObject(pi.hProcess, INFINITE);
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+    }
+
+    // Read Output
+    ifstream file("temp_output.txt");
+    string content = "", line;
+    if (file.is_open())
+    {
+        while (getline(file, line))
+            content += line;
+        file.close();
+    }
+    
+    // Cleanup
+    remove("temp_output.txt");
+
+    return content;
+}
+
 // =========================================================
 // 1. FILE SELECTOR (No Changes)
 // =========================================================
@@ -104,10 +164,7 @@ public:
         
         // 2. Agar PDF/DOCX hai -> Use Python Converter (Fixes Garbage Text)
         else if (extension == ".pdf" || extension == ".docx") {
-            // Python script run karein jo text extract karke temp file banaye
-            string command = "python file_converter.py \"" + path + "\" > nul 2> nul";
-            system(command.c_str());
-
+            runPythonCommand("file_converter.py", path);
             // Temp file se clean text padhein
             ifstream tempFile("temp_read.txt");
             string content = "", line;
@@ -325,23 +382,6 @@ public:
         return report;
     }
 };
-
-// ==========================================
-// 5. EXPORTED FUNCTIONS (DLL INTERFACE)
-// ==========================================
-
-// Helper to run python command hiddenly
-string runPythonCommand(string script, string arg) {
-    string command = "python " + script + " \"" + arg + "\" > temp_output.txt 2> nul";
-    system(command.c_str());
-    ifstream file("temp_output.txt");
-    string content, line;
-    if(file.is_open()) {
-        while(getline(file, line)) content += line;
-        file.close();
-    }
-    return content;
-}
 
 // GLOBAL BUFFER (CRASH FIX)
 static string reportBuffer;
