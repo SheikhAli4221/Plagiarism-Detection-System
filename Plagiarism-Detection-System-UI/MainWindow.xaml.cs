@@ -73,9 +73,12 @@ namespace Plagiarism_Detection_System_UI
         private void NavPlagiarism_Click(object sender, RoutedEventArgs e) { ViewPlagiarism.Visibility = Visibility.Visible; ViewAI.Visibility = Visibility.Collapsed; }
         private void NavAI_Click(object sender, RoutedEventArgs e) { ViewPlagiarism.Visibility = Visibility.Collapsed; ViewAI.Visibility = Visibility.Visible; }
 
-        private void BtnBrowsePlag1_Click(object sender, RoutedEventArgs e) => txtPlagFile1.Text = SelectFile();
-        private void BtnBrowsePlag2_Click(object sender, RoutedEventArgs e) => txtPlagFile2.Text = SelectFile();
-        private void BtnBrowseAI_Click(object sender, RoutedEventArgs e) => txtAIFile.Text = SelectFile();
+        private void BtnBrowsePlag1_Click(object sender, RoutedEventArgs e) =>
+            txtPlagFile1.Text = SelectFile();
+        private void BtnBrowsePlag2_Click(object sender, RoutedEventArgs e) => 
+            txtPlagFile2.Text = SelectFile();
+        private void BtnBrowseAI_Click(object sender, RoutedEventArgs e) => 
+            txtAIFile.Text = SelectFile();
 
         private string SelectFile()
         {
@@ -88,8 +91,10 @@ namespace Plagiarism_Detection_System_UI
         // ============================================
         // PLAGIARISM CHECK
         // ============================================
-        private async void BtnStrict_Click(object sender, RoutedEventArgs e) => await RunPlagiarismCheck(1);
-        private async void BtnRephrase_Click(object sender, RoutedEventArgs e) => await RunPlagiarismCheck(2);
+        private async void BtnStrict_Click(object sender, RoutedEventArgs e) => 
+            await RunPlagiarismCheck(1);
+        private async void BtnRephrase_Click(object sender, RoutedEventArgs e) => await 
+            RunPlagiarismCheck(2);
 
         private async Task RunPlagiarismCheck(int mode)
         {
